@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RealBeepMcJeep &middot; projects</title>
+<style>
+  :root {
+    --bg: #0d1117; --panel: #161b22; --border: #30363d;
+    --text: #e6edf3; --dim: #8b949e; --accent: #58a6ff; --live: #3fb950;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 3rem 1.25rem 5rem; background: var(--bg); color: var(--text);
+    font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+  }
+  main { max-width: 46rem; margin: 0 auto; }
+  header { margin-bottom: 2.5rem; }
+  h1 { font-size: 1.6rem; margin: 0 0 .35rem; letter-spacing: -.02em; }
+  h1 .at { color: var(--dim); font-weight: 400; }
+  header p { margin: 0; color: var(--dim); font-size: .95rem; }
+  h2 {
+    font-size: .78rem; text-transform: uppercase; letter-spacing: .09em;
+    color: var(--dim); font-weight: 600; margin: 2.25rem 0 .75rem;
+  }
+  ul { list-style: none; margin: 0; padding: 0; }
+  li + li { margin-top: .6rem; }
+  a.card {
+    display: block; padding: .9rem 1.1rem; background: var(--panel);
+    border: 1px solid var(--border); border-radius: 10px;
+    text-decoration: none; color: inherit; transition: border-color .15s, transform .15s;
+  }
+  a.card:hover { border-color: var(--accent); transform: translateX(2px); }
+  .row { display: flex; align-items: baseline; gap: .6rem; flex-wrap: wrap; }
+  .name { font-weight: 600; font-size: 1rem; }
+  .name .arrow { color: var(--accent); font-weight: 400; }
+  .badge {
+    font-size: .68rem; text-transform: uppercase; letter-spacing: .06em;
+    padding: .15rem .45rem; border-radius: 999px;
+    border: 1px solid currentColor; color: var(--live);
+  }
+  .badge.fork { color: var(--dim); }
+  .home { color: var(--dim); font-size: .78rem; margin-left: auto; font-variant-numeric: tabular-nums; }
+  .desc { color: var(--dim); font-size: .9rem; margin-top: .25rem; }
+  .empty { color: var(--dim); font-size: .9rem; font-style: italic; }
+  footer { margin-top: 3rem; padding-top: 1.25rem; border-top: 1px solid var(--border); color: var(--dim); font-size: .8rem; }
+  footer a { color: var(--dim); }
+  @media (prefers-color-scheme: light) {
+    :root { --bg:#fff; --panel:#f6f8fa; --border:#d0d7de; --text:#1f2328; --dim:#656d76; --accent:#0969da; --live:#1a7f37; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>RealBeepMcJeep<span class="at"> / projects</span></h1>
+    <p>Assorted tools, scripts, and things I tinker with.</p>
+  </header>
+
+  <h2>Live sites</h2>
+  <ul>
+    <li><a class="card" href="https://realbeepmcjeep.github.io/mod-tracker/">
+      <div class="row"><span class="name">mod-tracker <span class="arrow">&rarr;</span></span><span class="badge">live</span></div>
+      <div class="desc">Deterministic multi-game mod tracking and reporting (Valheim, R.E.P.O., PEAK, Retro Rewind, TCG Card Shop Simulator)</div>
+    </a></li>
+    <li><a class="card" href="https://realbeepmcjeep.github.io/pokemon-checklist/">
+      <div class="row"><span class="name">pokemon-checklist <span class="arrow">&rarr;</span></span><span class="badge">live</span></div>
+      <div class="desc">No description.</div>
+    </a></li>
+  </ul>
+
+  <h2>Repositories</h2>
+  <ul>
+    <li><a class="card" href="https://github.com/RealBeepMcJeep/mod-tracker">
+      <div class="row"><span class="name">mod-tracker</span><span class="badge">site</span><span class="home">today</span></div>
+      <div class="desc">Deterministic multi-game mod tracking and reporting (Valheim, R.E.P.O., PEAK, Retro Rewind, TCG Card Shop Simulator)</div>
+    </a></li>
+    <li><a class="card" href="https://github.com/RealBeepMcJeep/pokemon-checklist">
+      <div class="row"><span class="name">pokemon-checklist</span><span class="badge">site</span><span class="home">today</span></div>
+      <div class="desc">No description.</div>
+    </a></li>
+    <li><a class="card" href="https://github.com/RealBeepMcJeep/SillyTavern">
+      <div class="row"><span class="name">SillyTavern</span><span class="badge fork">fork</span><span class="home">3 years ago</span></div>
+      <div class="desc">LLM Frontend for Power Users.</div>
+    </a></li>
+    <li><a class="card" href="https://github.com/RealBeepMcJeep/boilerplates">
+      <div class="row"><span class="name">boilerplates</span><span class="badge fork">fork</span><span class="home">3 years ago</span></div>
+      <div class="desc">My collection of boilerplates, designed to simplify common tasks and make your life easier.</div>
+    </a></li>
+    <li><a class="card" href="https://github.com/RealBeepMcJeep/7z_directory_diff">
+      <div class="row"><span class="name">7z_directory_diff</span><span class="home">3 years ago</span></div>
+      <div class="desc">take 7z l txt dump and compare to existing directory</div>
+    </a></li>
+    <li><a class="card" href="https://github.com/RealBeepMcJeep/wabbajack-python-scripts">
+      <div class="row"><span class="name">wabbajack-python-scripts</span><span class="home">3 years ago</span></div>
+      <div class="desc">python scripts used for interacting with .wabbajack files</div>
+    </a></li>
+  </ul>
+
+  <footer>
+    <p>6 repositories &middot; updated Sep 16, 2026 &middot; <a href="https://github.com/RealBeepMcJeep">github.com/RealBeepMcJeep</a></p>
+  </footer>
+</main>
+</body>
+</html>
