@@ -1,0 +1,418 @@
+const $ = (s) => document.querySelector(s),
+  el = (tag, t) => {
+    const e = document.createElement(tag);
+    e.textContent = t;
+    return e;
+  };
+const icons = {
+  menu: "M3 5h18M3 12h18M3 19h18",
+  x: "M5 5l14 14M5 19L19 5",
+  search: "M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6",
+  star: "M10 4Q11 13 19 13Q11 14 10 22Q9 14 1 13Q9 12 10 4ZM19 2v6M16 5h6",
+  left: "M20 12H4m7-7-7 7 7 7",
+  right: "M4 12h16m-7-7 7 7-7 7",
+  sun: "M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2",
+  link: "M10 13a5 5 0 0 0 7 0l4-4a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7 0l-4 4a5 5 0 0 0 7 7l2-2",
+  wrap: "M3 5h18M3 11h14a4 4 0 1 1 0 8h-5l3-3m-3 3 3 3M3 17h4",
+  book: "M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14",
+  folder: "M2 5h8l2 3h10v12H2z",
+};
+function icon(btn, key) {
+  btn.insertAdjacentHTML(
+    "afterbegin",
+    '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="' +
+      icons[key] +
+      '"/></svg>',
+  );
+  if (btn.title) btn.setAttribute("aria-label", btn.title);
+}
+document
+  .querySelectorAll("[data-icon]")
+  .forEach((e) => icon(e, e.dataset.icon));
+const query = $("#query"),
+  note = $("#note"),
+  results = $("#results"),
+  matches = $("#matches"),
+  mobile = matchMedia("(max-width:900px)");
+const worker = new Worker("./search.js", { type: "module" });
+let docs = [],
+  lookup = new Map(),
+  groups = new Map(),
+  current,
+  ready = false,
+  ask = false,
+  serial = 0,
+  filter = "",
+  timer;
+const variants = {
+  subclasses: "subclass",
+  clan: "clans",
+  color: "colors",
+  trains: "train",
+  campaign: "campaigns",
+  corpse: "corpses",
+  gqrules: "gq rules",
+  newbie: "newhelp",
+};
+const key = (s) => s.trim().toLowerCase(),
+  hash = (h) => "#/" + encodeURIComponent(key(h.a[0])),
+  plain = (b) => b.replace(/<(?:r|\d+,\d+,\d+)>/g, "");
+const menu = (open) => {
+  document.body.classList.toggle("open", open);
+  $("#veil").hidden = !open;
+};
+$("#menu").onclick = () =>
+  mobile.matches ? menu(true) : document.body.classList.toggle("collapsed");
+$("#close").onclick = $("#veil").onclick = () => menu(false);
+mobile.onchange = () => menu(false);
+const root = document.documentElement;
+root.dataset.theme = localStorage.getItem("help-theme") || "dark";
+$("#theme").onclick = () =>
+  localStorage.setItem(
+    "help-theme",
+    (root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark"),
+  );
+function wrap(on) {
+  root.classList.toggle("wrap", on);
+  $("#wrap").setAttribute("aria-pressed", on);
+  if (current) paint(current);
+}
+wrap(localStorage.getItem("help-wrap") !== "false");
+$("#wrap").onclick = () => {
+  wrap(!root.classList.contains("wrap"));
+  localStorage.setItem("help-wrap", root.classList.contains("wrap"));
+};
+$("#copy").onclick = async () => {
+  try {
+    await navigator.clipboard.writeText(location.href);
+    note.textContent = "Link copied";
+    setTimeout(() => {
+      if (note.textContent === "Link copied") note.textContent = "";
+    }, 1700);
+  } catch {
+    prompt("Copy this link", location.href);
+  }
+};
+$("#back").onclick = () => history.back();
+$("#next").onclick = () => history.forward();
+matchMedia("(max-width:799px)").onchange = () => {
+  if (current) paint(current);
+};
+function closeResults() {
+  serial++;
+  clearTimeout(timer);
+  results.hidden = true;
+  note.textContent = "";
+  filter = "";
+  highlight(current?.c);
+}
+$("#dismiss").onclick = closeResults;
+function highlight(c) {
+  document
+    .querySelectorAll("nav button")
+    .forEach((b) => b.classList.toggle("active", b.dataset.cat === c));
+}
+function browse(c) {
+  closeResults();
+  menu(false);
+  query.value = "";
+  filter = c;
+  highlight(c);
+  show(groups.get(c), c || "All helpfiles");
+  window.scrollTo(0, 0);
+}
+function show(ids, label) {
+  results.hidden = false;
+  matches.replaceChildren();
+  matches.scrollTop = 0;
+  $("#count").textContent = label + " · " + ids.length.toLocaleString("en-US");
+  if (!ids.length) {
+    $("#count").textContent = "No matches. Try a shorter keyword or Ask.";
+    return;
+  }
+  let pos = 0;
+  function more() {
+    for (const i of ids.slice(pos, pos + 50)) {
+      const h = docs[i],
+        a = el("a", ""),
+        s = plain(h.b).replace(/\s+/g, " ").trim();
+      const term = query.value
+        .toLowerCase()
+        .split(/\s+/)
+        .sort((a, b) => b.length - a.length)
+        .find((t) => s.toLowerCase().includes(t));
+      const start = term ? Math.max(0, s.toLowerCase().indexOf(term) - 32) : 0;
+      a.href = hash(h);
+      a.append(
+        el("span", h.c),
+        el("strong", h.a[0]),
+        el("p", (start ? "…" : "") + s.slice(start, start + 180)),
+      );
+      a.onclick = () => {
+        closeResults();
+        window.scrollTo(0, 0);
+      };
+      matches.append(a);
+    }
+    pos += 50;
+  }
+  more();
+  matches.onscroll = () => {
+    if (
+      pos < ids.length &&
+      matches.scrollTop + matches.clientHeight > matches.scrollHeight - 120
+    )
+      more();
+  };
+}
+function render() {
+  closeResults();
+  let t;
+  try {
+    t = key(decodeURIComponent(location.hash.replace(/^#\/?/, "")));
+  } catch {
+    t = "";
+  }
+  current = lookup.get(t || "newguide-classes");
+  $("article").hidden = !current;
+  if (!current) {
+    note.textContent = "This topic is missing from the archive.";
+    query.value = t;
+    search();
+    return;
+  }
+  const h = current;
+  if (location.hash !== hash(h))
+    history.replaceState(history.state, "", hash(h));
+  const n = history.state?.step ?? 0;
+  $("#back").disabled = n === 0;
+  $("#next").disabled = n >= Number(sessionStorage.getItem("help-top") || 0);
+  document.title = h.a[0] + " · Aardwolf Help";
+  highlight(h.c);
+  $("#crumb").textContent = h.c;
+  $("#cmd").textContent = "help " + h.a[0];
+  $("#names").textContent = h.a.join(" · ");
+  $("#date").textContent = h.u;
+  $("#category").textContent = h.c;
+  $("#category").onclick = () => browse(h.c);
+  const links = $("#links");
+  links.replaceChildren();
+  h.r
+    .flatMap(
+      (r) =>
+        ({
+          "subclasses guilds": ["Subclasses", "Guilds"],
+          "classes subclass": ["Classes", "Subclass"],
+        })[key(r)] || [r],
+    )
+    .forEach((r, i) => {
+      const hit = lookup.get(key(r)),
+        l = el(hit ? "a" : "span", r);
+      if (hit) l.href = hash(hit);
+      else l.title = "Not in this snapshot";
+      if (i) links.append(", ");
+      links.append(l);
+    });
+  if (!h.r.length) links.textContent = "—";
+  paint(h);
+  window.scrollTo(0, 0);
+  menu(false);
+}
+function paint(h) {
+  const pre = $("#body");
+  pre.replaceChildren();
+  let color = "";
+  let body = h.b;
+  // Join hard-wrapped prose on narrow screens. Preserve indented tables and diagrams.
+  if (root.classList.contains("wrap") && innerWidth < 800) {
+    const lines = body.split("\n");
+    body = lines
+      .map((l, i) => {
+        const next = plain(lines[i + 1] || ""),
+          t = plain(l);
+        return (
+          l +
+          (i === lines.length - 1
+            ? ""
+            : t.length >= 55 &&
+                /^[a-zA-Z"']/.test(t) &&
+                !/   +\S/.test(t) &&
+                /^[a-zA-Z"']/.test(next)
+              ? " "
+              : "\n")
+        );
+      })
+      .join("");
+  }
+  for (const p of body.split(/(<(?:r|\d+,\d+,\d+)>)/g)) {
+    if (p === "<r>") color = "";
+    else if (/^<\d+,\d+,\d+>$/.test(p)) color = "rgb(" + p.slice(1, -1) + ")";
+    else if (color) {
+      let s = el("span", p);
+      s.style.color = color;
+      pre.append(s);
+    } else pre.append(p);
+  }
+  pre.scrollLeft = 0;
+}
+document.addEventListener("click", (e) => {
+  const a = e.target.closest('a[href^="#/"]');
+  if (!a || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+  e.preventDefault();
+  if (location.hash !== a.hash) {
+    const step = (history.state?.step ?? 0) + 1;
+    history.pushState({ step }, "", a.hash);
+    sessionStorage.setItem("help-top", step);
+  }
+  render();
+});
+window.addEventListener("popstate", () => {
+  if (docs.length) render();
+});
+function search() {
+  clearTimeout(timer);
+  const q = query.value.trim();
+  serial++;
+  if (!q) {
+    closeResults();
+    return;
+  }
+  if (!ready) {
+    note.textContent = "Preparing search…";
+    return;
+  }
+  filter = "";
+  worker.postMessage({ q, id: serial, ask });
+}
+function mode(on) {
+  ask = on;
+  $("#go").hidden = !on;
+  $("#ask").setAttribute("aria-pressed", ask);
+  query.placeholder = ask
+    ? "Ask the helpfiles a question…"
+    : "Search helpfiles…";
+  query.focus();
+  search();
+  if (ask && !query.value)
+    note.textContent =
+      "Press Enter to rank helpfiles on this device. First use downloads the model and runtime (about 45 MB).";
+}
+$("#ask").onclick = () => mode(!ask);
+query.oninput = () => {
+  clearTimeout(timer);
+  serial++;
+  if (!query.value) closeResults();
+  else if (!ask) timer = setTimeout(search, 100);
+  else {
+    results.hidden = true;
+    note.textContent = "Press Enter to ask.";
+  }
+};
+query.onfocus = () => {
+  if (query.value && !ask) search();
+  else if (query.value && ask && results.hidden && query.value === lastQ)
+    show(lastHits, "Suggested helpfiles");
+};
+$("#form").onsubmit = (e) => {
+  e.preventDefault();
+  search();
+  query.blur();
+};
+document.onkeydown = (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+    e.preventDefault();
+    menu(false);
+    query.focus();
+    query.select();
+  }
+  if (e.key === "Escape") {
+    menu(false);
+    closeResults();
+    query.blur();
+  }
+  if (
+    !results.hidden &&
+    e.key === "ArrowDown" &&
+    (e.target === query || matches.contains(e.target))
+  ) {
+    e.preventDefault();
+    (e.target === query ? matches.firstChild : e.target.nextSibling)?.focus();
+  }
+  if (e.key === "ArrowUp" && matches.contains(e.target)) {
+    e.preventDefault();
+    (e.target.previousSibling || query).focus();
+  }
+};
+worker.onerror = () =>
+  (note.textContent = "Search unavailable. Browse the categories or reload.");
+let lastQ = "",
+  lastHits = [];
+worker.onmessage = ({ data: m }) => {
+  if (m.error) return worker.onerror();
+  if (m.ready) {
+    ready = true;
+    if (query.value) search();
+    else note.textContent = "";
+    return;
+  }
+  if (m.id !== serial) return;
+  note.textContent = m.loading
+    ? "Loading on-device search… Showing keyword matches first."
+    : m.failed
+      ? "Could not load the model. Showing keyword matches."
+      : m.semantic
+        ? "Ranked by meaning and keywords on this device."
+        : "";
+  if (m.semantic) {
+    lastQ = query.value;
+    lastHits = m.hits;
+  }
+  const exact = lookup.get(key(query.value)),
+    ids = new Set(m.hits);
+  if (exact) {
+    ids.delete(exact.i);
+    show([exact.i, ...ids], "Matches");
+  } else show(m.hits, m.semantic ? "Suggested helpfiles" : "Matches");
+};
+async function start() {
+  const response = await fetch("help.gz");
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  const stream = new Blob([bytes]).stream();
+  docs = await new Response(
+    bytes[0] === 31
+      ? stream.pipeThrough(new DecompressionStream("gzip"))
+      : stream,
+  ).json();
+  worker.postMessage({ rows: docs });
+  groups.set("", []);
+  docs.forEach((h, i) => {
+    h.i = i;
+    for (const a of h.a) if (!lookup.has(key(a))) lookup.set(key(a), h);
+    if (!groups.has(h.c)) groups.set(h.c, []);
+    groups.get(h.c).push(i);
+    groups.get("").push(i);
+  });
+  docs.forEach((h) => lookup.set(key(h.a[0]), h));
+  for (const [v, k] of Object.entries(variants))
+    if (!lookup.has(v) && lookup.has(k)) lookup.set(v, lookup.get(k));
+  for (const c of [...groups.keys()].sort()) {
+    const ids = groups.get(c);
+    ids.sort((a, b) => docs[a].a[0].localeCompare(docs[b].a[0]));
+    const btn = c ? el("button", c) : $("#all");
+    if (c) {
+      icon(btn, "folder");
+      btn.append(el("small", ""));
+      $("#cats").append(btn);
+    }
+    btn.querySelector("small").textContent = ids.length.toLocaleString("en-US");
+    btn.dataset.cat = c;
+    btn.onclick = () => browse(c);
+  }
+  if (!history.state) sessionStorage.setItem("help-top", 0);
+  render();
+}
+start().catch((e) => {
+  console.error(e);
+  note.textContent =
+    "Unable to load the archive. Refresh in a current browser.";
+});
