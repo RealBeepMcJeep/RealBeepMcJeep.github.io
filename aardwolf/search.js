@@ -10,9 +10,13 @@ async function setup(rows) {
   db.transaction(() => {
     const s = db.prepare("insert into f(rowid,title,body) values(?,?,?)");
     try {
-      docs.forEach(({ a, b }, i) =>
+      docs.forEach(({ a, b, x = [] }, i) =>
         s
-          .bind([i + 1, a.join(" "), b.replace(/<(?:r|\d+,\d+,\d+)>/g, "")])
+          .bind([
+            i + 1,
+            [...a, ...x].join(" "),
+            b.replace(/<(?:r|\d+,\d+,\d+)>/g, ""),
+          ])
           .stepReset(),
       );
     } finally {

@@ -1,6 +1,6 @@
 # Aardwolf Help
 
-Unofficial static help reader for Aardwolf MUD. Game text belongs to Aardwolf and its authors. The in-game help is authoritative. This snapshot includes only help keywords, categories, related topics, update dates and bodies. No Atlas database is served.
+Unofficial static help reader for Aardwolf MUD. Game text belongs to Aardwolf and its authors. The in-game help is authoritative. This snapshot includes only help keywords (including confirmed redirects), categories, related topics, update dates and bodies. No Atlas database is served.
 
 Serve this directory over HTTP or HTTPS. Use Ctrl/Cmd K to search, select Ask and press Enter for local semantic ranking, and use the wrap control to preserve exact lines on small screens. Gray related topics have no known target in this snapshot.
 

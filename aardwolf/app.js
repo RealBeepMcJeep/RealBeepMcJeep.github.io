@@ -34,7 +34,7 @@ const query = $("#query"),
   results = $("#results"),
   matches = $("#matches"),
   mobile = matchMedia("(max-width:900px)");
-const worker = new Worker("./search.js", { type: "module" });
+const worker = new Worker("./search.js?v=2", { type: "module" });
 let docs = [],
   lookup = new Map(),
   groups = new Map(),
@@ -375,7 +375,7 @@ worker.onmessage = ({ data: m }) => {
   } else show(m.hits, m.semantic ? "Suggested helpfiles" : "Matches");
 };
 async function start() {
-  const response = await fetch("help.gz");
+  const response = await fetch("help.gz?v=2");
   const bytes = new Uint8Array(await response.arrayBuffer());
   const stream = new Blob([bytes]).stream();
   docs = await new Response(
@@ -393,6 +393,10 @@ async function start() {
     groups.get("").push(i);
   });
   docs.forEach((h) => lookup.set(key(h.a[0]), h));
+  for (const h of docs)
+    for (const alias of h.x || []) {
+      if (!lookup.has(key(alias))) lookup.set(key(alias), h);
+    }
   for (const [v, k] of Object.entries(variants))
     if (!lookup.has(v) && lookup.has(k)) lookup.set(v, lookup.get(k));
   for (const c of [...groups.keys()].sort()) {
