@@ -253,7 +253,7 @@ header button,
   flex: none;
 }
 #theme,
-#wrap,
+#inline,
 #dismiss,
 #close {
   margin-left: auto;
@@ -504,4 +504,14 @@ pre {
 }
 form:has(#ask[aria-pressed="true"]) kbd {
   display: none;
+}
+#body a {
+  color: #fff;
+  text-decoration: underline;
+  text-underline-offset: 0.17em;
+  text-decoration-thickness: 1px;
+}
+#body a:hover,
+#body a:focus-visible {
+  background: #263954;
 }

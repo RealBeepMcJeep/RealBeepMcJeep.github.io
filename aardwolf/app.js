@@ -13,6 +13,7 @@ const icons = {
   right: "M4 12h16m-7-7 7 7-7 7",
   sun: "M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2",
   link: "M10 13a5 5 0 0 0 7 0l4-4a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7 0l-4 4a5 5 0 0 0 7 7l2-2",
+  underline: "M6 4v6a6 6 0 0 0 12 0V4M4 21h16",
   wrap: "M3 5h18M3 11h14a4 4 0 1 1 0 8h-5l3-3m-3 3 3 3M3 17h4",
   book: "M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14",
   folder: "M2 5h8l2 3h10v12H2z",
@@ -218,10 +219,94 @@ function render() {
   window.scrollTo(0, 0);
   menu(false);
 }
+// Match the visible text once per article. Longer alternatives win at the
+// same starting position, even when a color reset splits the phrase.
+let topicPattern;
+function buildTopicPattern() {
+  const alternatives = [...lookup.keys()]
+    .filter(Boolean)
+    .sort((a, b) => b.length - a.length)
+    .map((name) =>
+      name
+        .replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+        .replace(/ +/g, "(?:[ \\t]*\\n[ \\t]*|[ \\t]+)"),
+    );
+  const boundary = "[\\p{L}\\p{N}_-]";
+  return new RegExp(
+    String.raw`(?:https?://|www\.)\S+|[^\s@]+@[^\s@]+|(?<!${boundary})(${alternatives.join("|")})(?!${boundary})`,
+    "giu",
+  );
+}
+const ambiguous = new Set(
+  "from me who where none help p x get give take keep".split(" "),
+);
+const inlineButton = $("#inline");
+inlineButton.setAttribute(
+  "aria-pressed",
+  localStorage.getItem("help-inline") !== "off",
+);
+inlineButton.onclick = () => {
+  const enabled = inlineButton.getAttribute("aria-pressed") !== "true";
+  localStorage.setItem("help-inline", enabled ? "on" : "off");
+  inlineButton.setAttribute("aria-pressed", enabled);
+  if (current) paint(current);
+};
+function renderBody(pre, body, h) {
+  const text = plain(body);
+  const tags = body.matchAll(/<(?:r|\d+,\d+,\d+)>/g);
+  let tag = tags.next().value,
+    removed = 0,
+    offset = 0,
+    color = "";
+  // Advance both the RGB and the link ranges against the same plain-text offsets.
+  function emit(end, linked = false) {
+    while (offset < end) {
+      if (tag && tag.index - removed === offset) {
+        color = tag[0] === "<r>" ? "" : "rgb(" + tag[0].slice(1, -1) + ")";
+        removed += tag[0].length;
+        tag = tags.next().value;
+        continue;
+      }
+      const until = tag ? Math.min(end, tag.index - removed) : end;
+      const piece = text.slice(offset, until);
+      offset = until;
+      if (linked) continue;
+      if (color) {
+        const span = el("span", piece);
+        span.style.color = color;
+        pre.append(span);
+      } else pre.append(piece);
+    }
+  }
+  if (inlineButton.getAttribute("aria-pressed") === "true") {
+    topicPattern ??= buildTopicPattern();
+    for (const m of text.matchAll(topicPattern)) {
+      if (!m[1]) continue;
+      const term = key(m[1].replace(/\s+/g, " "));
+      const target = lookup.get(term);
+      if (!target || target === h) continue;
+      if (
+        ambiguous.has(term) &&
+        !/(?:\bhelp\s+['"]?|['"`])$/i.test(
+          text.slice(Math.max(0, m.index - 12), m.index),
+        )
+      )
+        continue;
+      emit(m.index);
+      const link = el("a", m[1]);
+      link.href = hash(target);
+      link.title = "Help: " + target.a[0];
+      pre.append(link);
+      emit(m.index + m[1].length, true);
+    }
+  }
+  emit(text.length);
+}
+
 function paint(h) {
   const pre = $("#body");
   pre.replaceChildren();
-  let color = "";
+
   let body = h.b;
   // Join hard-wrapped prose on narrow screens. Preserve indented tables and diagrams.
   if (root.classList.contains("wrap") && innerWidth < 800) {
@@ -244,15 +329,7 @@ function paint(h) {
       })
       .join("");
   }
-  for (const p of body.split(/(<(?:r|\d+,\d+,\d+)>)/g)) {
-    if (p === "<r>") color = "";
-    else if (/^<\d+,\d+,\d+>$/.test(p)) color = "rgb(" + p.slice(1, -1) + ")";
-    else if (color) {
-      let s = el("span", p);
-      s.style.color = color;
-      pre.append(s);
-    } else pre.append(p);
-  }
+  renderBody(pre, body, h);
   pre.scrollLeft = 0;
 }
 document.addEventListener("click", (e) => {

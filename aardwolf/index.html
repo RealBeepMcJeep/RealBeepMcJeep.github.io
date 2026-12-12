@@ -4,7 +4,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <meta name="theme-color" content="#0d1117" />
   <title>Aardwolf Help</title>
-  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="style.css?v=3" />
   <body>
     <button id="veil" aria-label="Close navigation" hidden></button>
     <aside>
@@ -75,6 +75,11 @@
             ><button id="next" title="Next helpfile" data-icon="right"></button
             ><span class="sep"></span><span id="cmd"></span
             ><button
+              id="inline"
+              title="Toggle inline help links"
+              data-icon="underline"
+            ></button
+            ><button
               id="wrap"
               title="Toggle line wrapping"
               data-icon="wrap"
@@ -107,6 +112,6 @@
         </div>
       </section>
     </main>
-    <script type="module" src="app.js?v=2"></script>
+    <script type="module" src="app.js?v=3"></script>
   </body>
 </html>
