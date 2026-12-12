@@ -42,7 +42,7 @@ async function setup(rows) {
   postMessage({ ready: true });
 }
 function lexical(q, ask) {
-  const tokens = q.match(/[\p{L}\p{N}]+/gu)?.slice(0, 24) || [];
+  const tokens = q.match(/[\p{L}\p{N}]+/gu) || [];
   if (!tokens.length) return [];
   const parts = tokens
     .filter(
@@ -347,9 +347,41 @@ function ranked(q, hits, v) {
   for (const i of ids)
     if (snippets[i] == null && best.has(i))
       snippets[i] = bodies[i].indexOf(chunks[best.get(i).n]);
-  return { hits: ids, snippets, guide: plan.flags.includes("spend") };
+  return { hits: ids, snippets };
 }
 
+// Worker-local only. Keys and vectors disappear when the worker exits.
+const vectors = new Map(),
+  pending = new Map();
+const maxQueries = 256;
+async function queryVector(q) {
+  const key = q.trim().replace(/\s+/g, " ");
+  if (vectors.has(key)) {
+    const v = vectors.get(key);
+    vectors.delete(key);
+    vectors.set(key, v);
+    return v;
+  }
+  if (pending.has(key)) return pending.get(key);
+  const job = (async () => {
+    const embed = await (model ??= load().catch((err) => {
+      model = null;
+      throw err;
+    }));
+    const result = await embed(key, { pooling: "mean", normalize: true });
+    const v = Float32Array.from(result.data);
+    result.dispose?.();
+    if (vectors.size >= maxQueries) vectors.delete(vectors.keys().next().value);
+    vectors.set(key, v);
+    return v;
+  })();
+  pending.set(key, job);
+  try {
+    return await job;
+  } finally {
+    pending.delete(key);
+  }
+}
 onmessage = async ({ data: { rows, id, q, ask } }) => {
   try {
     if (rows) return await setup(rows);
@@ -358,12 +390,10 @@ onmessage = async ({ data: { rows, id, q, ask } }) => {
     const interim = ranked(q, hits, null);
     postMessage({ id, ...interim, loading: true });
     try {
-      const embed = await (model ??= load());
-      const { data: v } = await embed(q, { pooling: "mean", normalize: true });
+      const v = await queryVector(q);
       postMessage({ id, ...ranked(q, hits, v), semantic: true });
     } catch (e) {
       console.error(e);
-      model = null;
       postMessage({ id, ...interim, failed: true });
     }
   } catch (e) {

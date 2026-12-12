@@ -35,7 +35,7 @@ const query = $("#query"),
   results = $("#results"),
   matches = $("#matches"),
   mobile = matchMedia("(max-width:900px)");
-const worker = new Worker("./search.js?v=4", { type: "module" });
+const worker = new Worker("./search.js?v=5", { type: "module" });
 let docs = [],
   lookup = new Map(),
   groups = new Map(),
@@ -124,7 +124,6 @@ function browse(c) {
 }
 let lastMeta = {};
 function show(ids, label, meta = {}) {
-  $("#guide").hidden = !meta.guide;
   matches.classList.toggle("answers", !!meta.snippets);
 
   results.hidden = false;
@@ -464,7 +463,9 @@ worker.onmessage = ({ data: m }) => {
     ids = new Set(m.hits);
   if (exact) {
     ids.delete(exact.i);
-    show([exact.i, ...ids], "Matches", m);
+    const ordered = [exact.i, ...ids];
+    if (m.semantic) lastHits = ordered;
+    show(ordered, "Matches", m);
   } else show(m.hits, m.semantic ? "Suggested helpfiles" : "Matches", m);
 };
 async function start() {

@@ -516,12 +516,6 @@ form:has(#ask[aria-pressed="true"]) kbd {
   background: #263954;
 }
 
-#guide:not([hidden]) {
-  display: block;
-  padding: 9px 15px;
-  border-bottom: var(--line);
-  font-size: 13px;
-}
 #matches.answers p {
   white-space: normal;
   display: -webkit-box;
