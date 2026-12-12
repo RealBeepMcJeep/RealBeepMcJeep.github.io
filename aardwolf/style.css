@@ -506,7 +506,7 @@ form:has(#ask[aria-pressed="true"]) kbd {
   display: none;
 }
 #body a {
-  color: #fff;
+  color: inherit;
   text-decoration: underline;
   text-underline-offset: 0.17em;
   text-decoration-thickness: 1px;
@@ -514,4 +514,18 @@ form:has(#ask[aria-pressed="true"]) kbd {
 #body a:hover,
 #body a:focus-visible {
   background: #263954;
+}
+
+#guide:not([hidden]) {
+  display: block;
+  padding: 9px 15px;
+  border-bottom: var(--line);
+  font-size: 13px;
+}
+#matches.answers p {
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }

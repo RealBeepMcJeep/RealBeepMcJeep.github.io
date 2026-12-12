@@ -1,3 +1,4 @@
+import { passages } from "./passages.mjs";
 import { pipeline, env } from "@huggingface/transformers";
 import { gunzipSync } from "node:zlib";
 import fs from "node:fs";
@@ -8,18 +9,10 @@ const embed = await pipeline("feature-extraction", "Xenova/all-MiniLM-L6-v2", {
   session_options: { intraOpNumThreads: 4 },
 });
 const items = docs
-  .map(({ a, b }, i) => ({
-    i,
-    s:
-      a.join(" ") +
-      ". " +
-      b
-        .replace(/<(?:r|\d+,\d+,\d+)>/g, "")
-        .replace(/\s+/g, " ")
-        .slice(0, 1050),
-  }))
+  .flatMap(({ a, b }) => passages(b).map((text) => a.join(" ") + ". " + text))
+  .map((s, i) => ({ s, i }))
   .sort((a, b) => a.s.length - b.s.length);
-const out = new Int8Array(384 * docs.length);
+const out = new Int8Array(384 * items.length);
 for (let i = 0; i < items.length; i += 12) {
   const batch = items.slice(i, i + 12);
   const v = await embed(
@@ -36,4 +29,4 @@ for (let i = 0; i < items.length; i += 12) {
   });
   if (i % 120 === 0) console.log(i);
 }
-fs.writeFileSync("vectors.bin", out);
+fs.writeFileSync("passages.bin", out);

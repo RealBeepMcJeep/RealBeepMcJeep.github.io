@@ -35,7 +35,7 @@ const query = $("#query"),
   results = $("#results"),
   matches = $("#matches"),
   mobile = matchMedia("(max-width:900px)");
-const worker = new Worker("./search.js?v=2", { type: "module" });
+const worker = new Worker("./search.js?v=4", { type: "module" });
 let docs = [],
   lookup = new Map(),
   groups = new Map(),
@@ -122,7 +122,11 @@ function browse(c) {
   show(groups.get(c), c || "All helpfiles");
   window.scrollTo(0, 0);
 }
-function show(ids, label) {
+let lastMeta = {};
+function show(ids, label, meta = {}) {
+  $("#guide").hidden = !meta.guide;
+  matches.classList.toggle("answers", !!meta.snippets);
+
   results.hidden = false;
   matches.replaceChildren();
   matches.scrollTop = 0;
@@ -142,7 +146,18 @@ function show(ids, label) {
         .split(/\s+/)
         .sort((a, b) => b.length - a.length)
         .find((t) => s.toLowerCase().includes(t));
-      const start = term ? Math.max(0, s.toLowerCase().indexOf(term) - 32) : 0;
+      let start = term ? Math.max(0, s.toLowerCase().indexOf(term) - 32) : 0;
+      const offset = meta.snippets?.[i];
+      if (offset != null) {
+        const near = s.lastIndexOf(". ", offset);
+        if (offset > 0)
+          start =
+            near >= 0 && offset - near < 60
+              ? near + 2
+              : Math.max(0, offset - 22);
+        if (start > 0 && s[start - 1] !== " ")
+          start = s.lastIndexOf(" ", start) + 1;
+      }
       a.href = hash(h);
       a.append(
         el("span", h.c),
@@ -388,7 +403,7 @@ query.oninput = () => {
 query.onfocus = () => {
   if (query.value && !ask) search();
   else if (query.value && ask && results.hidden && query.value === lastQ)
-    show(lastHits, "Suggested helpfiles");
+    show(lastHits, "Suggested helpfiles", lastMeta);
 };
 $("#form").onsubmit = (e) => {
   e.preventDefault();
@@ -434,22 +449,23 @@ worker.onmessage = ({ data: m }) => {
   }
   if (m.id !== serial) return;
   note.textContent = m.loading
-    ? "Loading on-device search… Showing keyword matches first."
+    ? "Loading on-device search… Showing text matches first."
     : m.failed
-      ? "Could not load the model. Showing keyword matches."
+      ? "Could not load the model. Showing text matches."
       : m.semantic
-        ? "Ranked by meaning and keywords on this device."
+        ? "Ranked by passages, keywords and game mechanics."
         : "";
   if (m.semantic) {
     lastQ = query.value;
+    lastMeta = m;
     lastHits = m.hits;
   }
   const exact = lookup.get(key(query.value)),
     ids = new Set(m.hits);
   if (exact) {
     ids.delete(exact.i);
-    show([exact.i, ...ids], "Matches");
-  } else show(m.hits, m.semantic ? "Suggested helpfiles" : "Matches");
+    show([exact.i, ...ids], "Matches", m);
+  } else show(m.hits, m.semantic ? "Suggested helpfiles" : "Matches", m);
 };
 async function start() {
   const response = await fetch("help.gz?v=2");
