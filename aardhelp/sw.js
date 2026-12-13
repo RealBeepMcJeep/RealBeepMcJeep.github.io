@@ -1,4 +1,4 @@
-const release = "aardhelp-cache-6";
+const release = "aardhelp-cache-7";
 const base = self.registration.scope;
 const core = [
   "./",
@@ -33,6 +33,12 @@ self.addEventListener("install", (e) =>
 self.addEventListener("activate", (e) =>
   e.waitUntil(
     (async () => {
+      // Preserve downloaded Ask assets whose URLs are unchanged.
+      const current = await caches.open(release);
+      for (const url of assets) {
+        const saved = await caches.match(url, { cacheName: "aardhelp-cache-6" });
+        if (saved) await current.put(url, saved).catch(() => {});
+      }
       for (const k of await caches.keys())
         if (k.startsWith("aardhelp-cache-") && k !== release)
           await caches.delete(k);
