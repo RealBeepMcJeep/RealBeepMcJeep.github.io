@@ -1,4 +1,4 @@
-const release = "aardhelp-cache-7";
+const release = "aardhelp-cache-8";
 const base = self.registration.scope;
 const core = [
   "./",
@@ -36,7 +36,7 @@ self.addEventListener("activate", (e) =>
       // Preserve downloaded Ask assets whose URLs are unchanged.
       const current = await caches.open(release);
       for (const url of assets) {
-        const saved = await caches.match(url, { cacheName: "aardhelp-cache-6" });
+        const saved = await caches.match(url, { cacheName: "aardhelp-cache-7" });
         if (saved) await current.put(url, saved).catch(() => {});
       }
       for (const k of await caches.keys())
