@@ -1,0 +1,77 @@
+--- a/aardhelp/search.js
++++ b/aardhelp/search.js
+@@ -125,6 +125,9 @@
+       s,
+     );
+   const flags = [];
++  if (/\bclan\b/.test(s) && /\b(portal|key|transporter|trans)\b/.test(s) &&
++      /\b(lost|lose|missing|replac\w*|misplac\w*|reissue\w*|new|another)\b/.test(s))
++    flags.push("clantrans");
+   if (tp && /tokens?/.test(s)) flags.push("token");
+   else if (
+     tp &&
+@@ -162,7 +165,7 @@
+     flags.push("grip");
+   if (
+     /\b(corpse|body|died|dying|death)\b/.test(s) &&
+-    /recover|back|retriev|find|lost|loot/.test(s)
++    (/recover|back|retriev|find|lost|loot/.test(s) || (gear && /gone|missing|disappear|vanish|lost|where/.test(s)))
+   )
+     flags.push("corpse");
+   if (
+@@ -181,6 +184,7 @@
+     grip: "nodisarm disarm grip",
+     spend: "tpspend",
+     corpse: "corpse retrieval",
++    clantrans: "clantrans transporter",
+     buff: "cancellation benign",
+     drop: "unkeep",
+   };
+@@ -327,7 +331,14 @@
+           /nodisarm flag added|keep hold of your weapon|this item cannot be disarmed/,
+         );
+         break;
++      case "clantrans":
++        hit(2.4, /clantrans\s+[<{]player/);
++        hit(1.3, /clan transporter as the door key|unlocked by your clan trans/);
++        hit(0.8, /clan leader to create clan transporters/);
++        break;
+       case "corpse":
++        hit(1.25, /get all corpse.{0,80}wear all|corpse retrieval \(cr\)|clear.{0,40}aggressive mob/);
++        hit(1.12, /clan.{0,30}morgue.{0,65}corpse/);
+         hit(1.8, /retrieving your corpse|retrieve your corpse|tpspend corpse/);
+         break;
+       case "buff":
+@@ -382,20 +393,29 @@
+   const scores = new Map(base.scores),
+     snippets = { ...base.snippets };
+   if (v) {
+-    const best = new Map();
++    const best = new Map(), second = new Float64Array(docs.length).fill(-Infinity);
+     for (let n = 0; n < spans.length; n++) {
+       const [i, start] = spans[n];
+       let dot = 0;
+       for (let j = 0; j < 384; j++) dot += matrix[n * 384 + j] * v[j];
+       const score = dot * norms[n];
+-      if (!best.has(i) || best.get(i).score < score)
++      const previous = best.get(i);
++      if (!previous || score > previous.score) {
++        if (previous) second[i] = previous.score;
+         best.set(i, { score, start });
++      } else if (score > second[i]) {
++        second[i] = score;
++      }
++    }
++    for (const [i, result] of best) {
++      if (Number.isFinite(second[i]))
++        result.score = 0.75 * result.score + 0.25 * second[i];
+     }
+     const dense = [...best].sort((a, b) => b[1].score - a[1].score);
+     // Limit the semantic-only tail, while retaining every lexical match.
+     for (const [j, [i, b]] of dense.entries()) {
+       if (!scores.has(i) && (j >= 60 || b.score <= 0)) continue;
+-      scores.set(i, (scores.get(i) || 0) + (1.25 * 18) / (18 + j));
++      scores.set(i, (scores.get(i) || 0) + (1.25 * 6) / (6 + j));
+       snippets[i] ??= b.start;
+     }
+   }

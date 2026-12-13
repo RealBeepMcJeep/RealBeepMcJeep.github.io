@@ -1,0 +1,40 @@
+{
+  "questions": "questions.json",
+  "baseline_commit": "a88e55a401a8b3cbbe83baed537598be23961833",
+  "baseline": "2-192-Ask",
+  "candidate": "2-192-blend-6-1.25-recovery",
+  "models": [
+    "Xenova/all-MiniLM-L6-v2",
+    "Snowflake/snowflake-arctic-embed-xs",
+    "Xenova/bge-small-en-v1.5",
+    "Xenova/e5-small-v2",
+    "Snowflake/snowflake-arctic-embed-s",
+    "Xenova/all-MiniLM-L12-v2",
+    "Xenova/bge-base-en-v1.5",
+    "nomic-ai/nomic-embed-text-v1.5"
+  ],
+  "config": "Zero-based model ID, token limit, then retrieval mode or pooling, dense k and dense weight. Q8 ONNX, per-passage int8 quantization, overlap of floor(limit / 6), title included.",
+  "groups": "Legacy 1–72, New 73–104. New comprises Gameplay 73–93, Points and needs 94–103, Clan portal 104. Some topics repeat. The new set was previously inspected and includes paraphrases.",
+  "modes": {
+    "BM25": "SQLite FTS5 with Ask stop words removed and OR prefixes",
+    "Rules only": "Lexical search with expansion and evidence bonuses",
+    "dense": "Best passage cosine per document",
+    "hybrid": "Top 60 lexical and dense rankings with reciprocal rank fusion",
+    "Ask": "Current worker with the specified model and token cap, k=18, dense weight 1.25, best passage, lexical expansion and evidence bonuses",
+    "best": "Maximum similarity",
+    "blend": "75% best plus 25% second best passage. For one passage use its score. Dense points are weight times k / (k + zero-based dense rank). Lexical points remain 18 / (18 + zero-based lexical rank).",
+    "recovery": "Exploratory rules for corpse recovery, clan morgues and lost clan transporters tuned using 42,65,78,79,104. Exclude from independent model comparisons."
+  },
+  "metrics": {
+    "direct": "Any page labeled direct",
+    "exact": "First ranked target only",
+    "precision5": "Fraction of five ranked results judged direct or supporting",
+    "ndcg": "Discount by log2(rank + 1) with direct gain 3 and supporting gain 1. Context and unlisted pages score zero. Normalize against the ideal ranking.",
+    "ordered_ndcg10": "For target rank r starting at 1, use (12 - r) times 2 for direct or 1 for supporting. Context and unlisted get zero.",
+    "overlap10": "Shared titles including context divided by 10",
+    "mrr10": "Reciprocal of first direct rank through 10, zero if missing"
+  },
+  "selection": "600 combinations. Per model, select highest ordered nDCG@10 on the 72 legacy questions. Grid is a NumPy simulation and may break ties differently. Finalists and baselines in results.csv use the JavaScript scoring functions. The current worker replay matched the previous Chromium top 10 for 72 of 72 questions.",
+  "timing": "Linux Node 24.24, ONNX Runtime Web WASM, one thread, local model files. One query per question, first separated, warm median and p95 from the other 103. Peak memory is process RSS. Rank time covers vector search and fusion only. Chromium figures carried over from previous 72-query Linux run and include browser process-tree PSS growth. No Android measurements.",
+  "files": "results.csv and rankings.json share configuration IDs. tuning.csv contains grid scores. performance.csv contains timings. candidate.patch is a benchmark-only diff against the baseline worker. No site deployment."
+}
