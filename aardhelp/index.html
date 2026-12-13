@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="theme-color" content="#0d1117" />
+  <title>Aardwolf Help</title>
+  <link rel="stylesheet" href="style.css?v=6" />
+  <body>
+    <button id="veil" aria-label="Close navigation" hidden></button>
+    <aside>
+      <div class="brand">
+        <a href="#/newguide-classes"><b>&gt;_</b>Aardwolf Help</a
+        ><button id="close" title="Close categories" data-icon="x"></button>
+      </div>
+      <nav>
+        <button id="all" data-icon="book">All helpfiles <small></small></button>
+        <h2>Categories</h2>
+        <div id="cats"></div>
+      </nav>
+      <footer>
+        <a href="https://www.aardwolf.com/" target="_blank" rel="noopener"
+          >Aardwolf MUD ↗</a
+        ><br />Unofficial archive · Dec 12, 2026
+      </footer>
+    </aside>
+    <main>
+      <header>
+        <button id="menu" title="Toggle categories" data-icon="menu"></button
+        ><strong>Helpfiles</strong><span>/</span><span id="crumb"></span
+        ><button id="theme" title="Switch theme" data-icon="sun"></button>
+      </header>
+      <section>
+        <form id="form" role="search">
+          <span data-icon="search"></span
+          ><input
+            id="query"
+            type="search"
+            placeholder="Search helpfiles…"
+            aria-label="Search helpfiles"
+            autocomplete="off"
+          /><kbd>Ctrl K</kbd>
+          <button
+            type="button"
+            id="ask"
+            data-icon="star"
+            aria-pressed="false"
+            title="Ask a question using on-device embeddings"
+          >
+            Ask
+          </button>
+          <button
+            type="submit"
+            title="Find matching helpfiles"
+            data-icon="right"
+            id="go"
+            hidden
+          ></button>
+        </form>
+        <div id="note" role="status">Loading helpfiles…</div>
+        <div id="results" hidden>
+          <div class="bar">
+            <strong id="count"></strong
+            ><button id="dismiss" data-icon="x" title="Close results"></button>
+          </div>
+          <div id="matches"></div>
+        </div>
+        <article hidden>
+          <div class="bar">
+            <button
+              id="back"
+              title="Previous helpfile"
+              data-icon="left"
+            ></button
+            ><button id="next" title="Next helpfile" data-icon="right"></button
+            ><span class="sep"></span><span id="cmd"></span
+            ><button
+              id="inline"
+              title="Toggle inline help links"
+              data-icon="underline"
+            ></button
+            ><button
+              id="wrap"
+              title="Toggle line wrapping"
+              data-icon="wrap"
+            ></button
+            ><button
+              id="copy"
+              title="Copy helpfile link"
+              data-icon="link"
+            ></button>
+          </div>
+          <div id="terminal">
+            <div class="meta">
+              <div>Help Keywords</div>
+              <div id="names"></div>
+              <div>Help Category</div>
+              <div><button id="category"></button></div>
+              <div>Related Helps</div>
+              <div id="links"></div>
+              <div>Last Updated</div>
+              <div id="date"></div>
+            </div>
+            <pre id="body"></pre>
+          </div>
+        </article>
+        <div id="byline">
+          Help text © Aardwolf MUD · Unofficial snapshot ·
+          <a href="https://www.aardwolf.com/wiki/index.php/Help/Help"
+            >AardWiki ↗</a
+          >
+        </div>
+      </section>
+    </main>
+    <script type="module" src="app.js?v=6"></script>
+  </body>
+</html>
