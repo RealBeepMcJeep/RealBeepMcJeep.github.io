@@ -1,7 +1,7 @@
-import { passages } from "./passages.mjs";
-let chunks = [],
-  owners = [],
-  bodies = [];
+let spans,
+  norms,
+  bodies = [],
+  latest = 0;
 import init from "./sqlite.mjs";
 let db, docs, model, matrix;
 async function setup(rows) {
@@ -13,11 +13,10 @@ async function setup(rows) {
         .replace(/\s+/g, " ")
         .trim(),
     );
-    for (const c of passages(h.b)) {
-      chunks.push(c);
-      owners.push(i);
-    }
   }
+  const official = new Set(
+    rows.flatMap((h) => h.a.map((a) => a.toLowerCase())),
+  );
   const sqlite = await init({ printErr: console.warn });
   db = new sqlite.oo1.DB(":memory:");
   db.exec(
@@ -30,7 +29,9 @@ async function setup(rows) {
         s
           .bind([
             i + 1,
-            [...a, ...x].join(" "),
+            [...a, ...x.filter((t) => !official.has(t.toLowerCase()))].join(
+              " ",
+            ),
             b.replace(/<(?:r|\d+,\d+,\d+)>/g, ""),
           ])
           .stepReset(),
@@ -59,23 +60,47 @@ function lexical(q, ask) {
     [parts.join(ask ? " OR " : " AND ")],
   );
 }
+const repo = "Xenova/bge-small-en-v1.5",
+  revision = "ea104dacec62c0de699686887e3f920caeb4f3e3";
+const prefix = "Represent this sentence for searching relevant passages: ";
+async function sha(bytes) {
+  return Array.from(
+    new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)),
+    (c) => c.toString(16).padStart(2, "0"),
+  ).join("");
+}
 async function load() {
+  const buf = await (await fetch("./semantic.bin?v=705152fd")).arrayBuffer();
+  if (
+    (await sha(buf)) !==
+    "705152fdcc9286fa06db7be6413fe5f406f3a84d298493675cb36c19620127f3"
+  )
+    throw Error("Semantic index failed validation");
+  const end = 4 + new DataView(buf).getUint32(0, true);
+  const meta = JSON.parse(
+    new TextDecoder().decode(new Uint8Array(buf, 4, end - 4)),
+  );
+  if (
+    meta.model !== repo ||
+    meta.revision !== revision ||
+    meta.source !==
+      (await sha(new TextEncoder().encode(JSON.stringify(docs)))) ||
+    buf.byteLength - end !== 384 * meta.rows.length
+  )
+    throw Error("Semantic index and helpfiles are out of sync");
+  spans = meta.rows;
+  matrix = new Int8Array(buf, end);
+  norms = spans.map(
+    (_, i) => 1 / Math.hypot(...matrix.subarray(i * 384, (i + 1) * 384)),
+  );
   const base =
     "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1/dist/";
   const { pipeline, env } = await import(base + "transformers.min.js");
   env.allowLocalModels = false;
   env.backends.onnx.wasm.numThreads = 1;
   env.backends.onnx.wasm.wasmPaths = base;
-  const raw = new Int8Array(
-    await (await fetch("./passages.bin")).arrayBuffer(),
-  );
-  if (raw.length !== chunks.length * 384) throw Error("Vector count mismatch");
-  matrix = chunks.map((_, i) => {
-    const v = raw.subarray(i * 384, i * 384 + 384),
-      norm = Math.hypot(...v);
-    return Float32Array.from(v, (n) => n / norm);
-  });
-  return pipeline("feature-extraction", "Xenova/all-MiniLM-L6-v2", {
+  return pipeline("feature-extraction", repo, {
+    revision,
     dtype: "q8",
     device: "wasm",
   });
@@ -87,6 +112,9 @@ function intent(q) {
     .toLowerCase()
     .replace(/\btps?\b/g, "trivia points")
     .replace(/\bqps?\b/g, "quest points");
+  const amount = s.match(
+    /\b(one|two|three|four|five|six|seven|ten|fifteen|twenty|\d+)\s*trivia points?\b/,
+  )?.[1];
   const tp = /\btrivia (?:points?|tokens?)\b/.test(s);
   const cost =
     /\b(spend\w*|buy\w*|purchas\w*|use[sd]?|worth|shop\w*|costs?|prices?|options?|redeem|pay|do with)\b/.test(
@@ -115,11 +143,14 @@ function intent(q) {
   if (
     /\bportals?\b/.test(s) &&
     (tp || s.includes("trivia portal")) &&
+    !s.includes("chaos") &&
     !flags.includes("token")
   )
     flags.push("portal");
+  if (s.includes("chaos portal")) flags.push("chaos");
   if (
     gear &&
+    !/deal|offen[cs]e|inflict|cause|flag.*damage|damage type/.test(s) &&
     /\b(burn\w*|fire\w*|flames?|acid|scorch\w*|ignit\w*)\b/.test(s) &&
     !/\b(attack|enemy|inflict|cause|offensive)\b/.test(s)
   )
@@ -155,11 +186,29 @@ function intent(q) {
   };
   return {
     s,
+    amount: amount ? numeric(amount) : null,
     flags,
     expanded: s + " " + flags.map((f) => expand[f] || "").join(" "),
   };
 }
-function evidence({ flags, s }, h, text) {
+function numeric(s) {
+  return (
+    Number(s) ||
+    {
+      one: 1,
+      two: 2,
+      three: 3,
+      four: 4,
+      five: 5,
+      six: 6,
+      seven: 7,
+      ten: 10,
+      fifteen: 15,
+      twenty: 20,
+    }[s]
+  );
+}
+function evidence({ flags, s, amount }, h, text) {
   const t = text.toLowerCase(),
     title = h.a[0].toLowerCase();
   let bonus = 0,
@@ -186,28 +235,14 @@ function evidence({ flags, s }, h, text) {
           /\b(weapon|armou?r|item|gear|vault|rename|enchant|aura|corpse|weight|flag|bag|manor|graffiti|auction|keyword|sword|title|change|storage)s?\b/.test(
             s,
           );
-        const distinct = new Set(
-          [
-            ...t.matchAll(
-              /\b(\d+|one|two|three|four|five|six|ten|fifteen|twenty)\s*(?:tps?\b|trivia points?\b)/g,
-            ),
-          ].map(
-            (m) =>
-              Number(m[1]) ||
-              {
-                one: 1,
-                two: 2,
-                three: 3,
-                four: 4,
-                five: 5,
-                six: 6,
-                ten: 10,
-                fifteen: 15,
-                twenty: 20,
-              }[m[1]],
+        const prices = [
+          ...t.matchAll(
+            /\b(\d+|one|two|three|four|five|six|seven|ten|fifteen|twenty)\s*(?:tps?\b|trivia points?\b)/g,
           ),
-        );
-
+        ].filter((m) => !/\b(?:sell|resell|refund|receive|earn|award)\w*\b[^.!?]{0,30}$/.test(
+          t.slice(Math.max(0, m.index - 45), m.index),
+        ));
+        const distinct = new Set(prices.map((m) => numeric(m[1])));
         if (
           /removed from the game|^history\d/i.test(t) ||
           /^history\d/.test(title)
@@ -216,7 +251,7 @@ function evidence({ flags, s }, h, text) {
           break;
         }
         if (distinct.size) {
-          if (!specific)
+          if (!specific && !amount)
             bonus +=
               Math.min(2, Math.log2(1 + distinct.size) * 0.85) +
               Math.min(1.8, (t.match(/\(\d+tps?\)/g) || []).length * 0.3);
@@ -228,13 +263,27 @@ function evidence({ flags, s }, h, text) {
           if (!specific) hit(0.35, /\b\d+\s*tps?\b/);
         } else bonus -= 0.9;
         hit(
-          specific ? 0.1 : 2,
+          specific || amount ? 0.1 : 2,
           /allows you to spend trivia points|trivia points can be used to purchase/,
         );
         if (/\b(?:weapon|sword|gear|armor|item)s?\b/.test(s))
           if (distinct.size) hit(0.7, /weapon|equipment/);
+        if (amount) {
+          const price = prices.find((m) => numeric(m[1]) === amount);
+          if (price) {
+            bonus += 1.8;
+            at = price.index;
+          } else bonus -= 2;
+        }
         break;
       }
+      case "chaos":
+        if (/buy|spend|get|purchase|cost|ingredient/.test(s))
+          hit(
+            2,
+            /blank chaos portals can be purchased|give you a chaos portal ingredient/,
+          );
+        break;
       case "portal":
         hit(
           4,
@@ -303,7 +352,7 @@ function evidence({ flags, s }, h, text) {
     )
   )
     bonus -= 4;
-  if (flags.includes("spend") && !flags.includes("portal")) {
+  if (!amount && flags.includes("spend") && !flags.includes("portal")) {
     const price = t.search(
       /\b\d+tp\*+\s*-|\b\w+ is [^.]{1,55}\(\d+tp\)|\w+ \(\d+tps\)|at a cost of \w+ trivia points|costs \d+ trivia points per item/,
     );
@@ -317,44 +366,51 @@ function evidence({ flags, s }, h, text) {
   }
   return { bonus, at };
 }
-function ranked(q, hits, v) {
-  const plan = intent(q),
-    scores = new Map(),
-    best = new Map(),
+function lexicalScores(plan, hits) {
+  const scores = new Map(),
     snippets = {};
-  const add = (i, n) => scores.set(i, (scores.get(i) || 0) + n);
-  hits.slice(0, 60).forEach((i, j) => add(i, 18 / (18 + j)));
-  if (v) {
-    matrix.forEach((a, n) => {
-      const i = owners[n],
-        score = a.reduce((sum, x, j) => sum + x * v[j], 0);
-      if (!best.has(i) || best.get(i).score < score) best.set(i, { score, n });
-    });
-    [...best]
-      .sort((a, b) => b[1].score - a[1].score)
-      .slice(0, 60)
-      .forEach(([i, b], j) => add(i, (1.25 * 18) / (18 + j)));
+  for (let j = 0; j < hits.length; j++) scores.set(hits[j], 18 / (18 + j));
+  for (const [i, text] of bodies.entries()) {
+    const { bonus, at } = evidence(plan, docs[i], text);
+    if (bonus !== 0 || scores.has(i))
+      scores.set(i, (scores.get(i) || 0) + bonus);
+    if (bonus > 0 && at >= 0) snippets[i] = at;
   }
-  if (plan.flags.length || q.includes(" "))
-    for (const [i, text] of bodies.entries()) {
-      const { bonus, at } = evidence(plan, docs[i], text);
-      if (bonus > 0 || scores.has(i)) add(i, bonus);
-      if (bonus > 0 && at >= 0) snippets[i] = at;
-    }
-  const ids = [...scores.keys()]
-    .sort((a, b) => scores.get(b) - scores.get(a))
-    .slice(0, 50);
-  for (const i of ids)
-    if (snippets[i] == null && best.has(i))
-      snippets[i] = bodies[i].indexOf(chunks[best.get(i).n]);
-  return { hits: ids, snippets };
+  return { scores, snippets };
 }
-
+function ranked(base, v) {
+  const scores = new Map(base.scores),
+    snippets = { ...base.snippets };
+  if (v) {
+    const best = new Map();
+    for (let n = 0; n < spans.length; n++) {
+      const [i, start] = spans[n];
+      let dot = 0;
+      for (let j = 0; j < 384; j++) dot += matrix[n * 384 + j] * v[j];
+      const score = dot * norms[n];
+      if (!best.has(i) || best.get(i).score < score)
+        best.set(i, { score, start });
+    }
+    const dense = [...best].sort((a, b) => b[1].score - a[1].score);
+    // Limit the semantic-only tail, while retaining every lexical match.
+    for (const [j, [i, b]] of dense.entries()) {
+      if (!scores.has(i) && (j >= 60 || b.score <= 0)) continue;
+      scores.set(i, (scores.get(i) || 0) + (1.25 * 18) / (18 + j));
+      snippets[i] ??= b.start;
+    }
+  }
+  return {
+    hits: [...scores.keys()]
+      .filter((i) => scores.get(i) > 0)
+      .sort((a, b) => scores.get(b) - scores.get(a)),
+    snippets,
+  };
+}
 // Worker-local only. Keys and vectors disappear when the worker exits.
 const vectors = new Map(),
   pending = new Map();
 const maxQueries = 256;
-async function queryVector(q) {
+async function queryVector(q, id) {
   const key = q.trim().replace(/\s+/g, " ");
   if (vectors.has(key)) {
     const v = vectors.get(key);
@@ -362,13 +418,20 @@ async function queryVector(q) {
     vectors.set(key, v);
     return v;
   }
-  if (pending.has(key)) return pending.get(key);
+  if (pending.has(key)) {
+    const v = await pending.get(key);
+    if (v || latest !== id) return v;
+  }
   const job = (async () => {
     const embed = await (model ??= load().catch((err) => {
       model = null;
       throw err;
     }));
-    const result = await embed(key, { pooling: "mean", normalize: true });
+    if (latest !== id) return null;
+    const input = prefix + key;
+    if (embed.tokenizer.encode(input).length > 512)
+      throw Error("Query exceeds 512 tokens");
+    const result = await embed(input, { pooling: "cls", normalize: true });
     const v = Float32Array.from(result.data);
     result.dispose?.();
     if (vectors.size >= maxQueries) vectors.delete(vectors.keys().next().value);
@@ -385,13 +448,18 @@ async function queryVector(q) {
 onmessage = async ({ data: { rows, id, q, ask } }) => {
   try {
     if (rows) return await setup(rows);
+    latest = id;
+    if (q == null) return;
+    if (!/[\p{L}\p{N}]/u.test(q)) return postMessage({ id, hits: [] });
     const hits = lexical(ask ? intent(q).expanded : q, ask);
     if (!ask) return postMessage({ id, hits });
-    const interim = ranked(q, hits, null);
+    const base = lexicalScores(intent(q), hits);
+    const interim = ranked(base, null);
     postMessage({ id, ...interim, loading: true });
     try {
-      const v = await queryVector(q);
-      postMessage({ id, ...ranked(q, hits, v), semantic: true });
+      const v = await queryVector(q, id);
+      if (!v || id !== latest) return;
+      postMessage({ id, ...ranked(base, v), semantic: true });
     } catch (e) {
       console.error(e);
       postMessage({ id, ...interim, failed: true });

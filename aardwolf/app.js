@@ -1,3 +1,26 @@
+function safeStorage(type) {
+  const fallback = new Map();
+  return {
+    getItem(k) {
+      try {
+        return window[type].getItem(k) ?? fallback.get(k);
+      } catch {
+        return fallback.get(k);
+      }
+    },
+    setItem(k, v) {
+      fallback.set(k, String(v));
+      try {
+        window[type].setItem(k, v);
+      } catch {}
+    },
+  };
+}
+const prefs = safeStorage("localStorage"),
+  session = safeStorage("sessionStorage");
+let submitted = 0;
+if ("serviceWorker" in navigator)
+  navigator.serviceWorker.register("./sw.js", { scope: "./" }).catch(() => {});
 const $ = (s) => document.querySelector(s),
   el = (tag, t) => {
     const e = document.createElement(tag);
@@ -35,7 +58,7 @@ const query = $("#query"),
   results = $("#results"),
   matches = $("#matches"),
   mobile = matchMedia("(max-width:900px)");
-const worker = new Worker("./search.js?v=5", { type: "module" });
+const worker = new Worker("./search.js?v=6", { type: "module" });
 let docs = [],
   lookup = new Map(),
   groups = new Map(),
@@ -43,7 +66,6 @@ let docs = [],
   ready = false,
   ask = false,
   serial = 0,
-  filter = "",
   timer;
 const variants = {
   subclasses: "subclass",
@@ -67,9 +89,9 @@ $("#menu").onclick = () =>
 $("#close").onclick = $("#veil").onclick = () => menu(false);
 mobile.onchange = () => menu(false);
 const root = document.documentElement;
-root.dataset.theme = localStorage.getItem("help-theme") || "dark";
+root.dataset.theme = prefs.getItem("help-theme") || "dark";
 $("#theme").onclick = () =>
-  localStorage.setItem(
+  prefs.setItem(
     "help-theme",
     (root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark"),
   );
@@ -78,10 +100,10 @@ function wrap(on) {
   $("#wrap").setAttribute("aria-pressed", on);
   if (current) paint(current);
 }
-wrap(localStorage.getItem("help-wrap") !== "false");
+wrap(prefs.getItem("help-wrap") !== "false");
 $("#wrap").onclick = () => {
   wrap(!root.classList.contains("wrap"));
-  localStorage.setItem("help-wrap", root.classList.contains("wrap"));
+  prefs.setItem("help-wrap", root.classList.contains("wrap"));
 };
 $("#copy").onclick = async () => {
   try {
@@ -101,10 +123,10 @@ matchMedia("(max-width:799px)").onchange = () => {
 };
 function closeResults() {
   serial++;
+  worker.postMessage({ id: serial });
   clearTimeout(timer);
   results.hidden = true;
   note.textContent = "";
-  filter = "";
   highlight(current?.c);
 }
 $("#dismiss").onclick = closeResults;
@@ -117,7 +139,6 @@ function browse(c) {
   closeResults();
   menu(false);
   query.value = "";
-  filter = c;
   highlight(c);
   show(groups.get(c), c || "All helpfiles");
   window.scrollTo(0, 0);
@@ -201,7 +222,7 @@ function render() {
     history.replaceState(history.state, "", hash(h));
   const n = history.state?.step ?? 0;
   $("#back").disabled = n === 0;
-  $("#next").disabled = n >= Number(sessionStorage.getItem("help-top") || 0);
+  $("#next").disabled = n >= Number(session.getItem("help-top") || 0);
   document.title = h.a[0] + " · Aardwolf Help";
   highlight(h.c);
   $("#crumb").textContent = h.c;
@@ -257,11 +278,11 @@ const ambiguous = new Set(
 const inlineButton = $("#inline");
 inlineButton.setAttribute(
   "aria-pressed",
-  localStorage.getItem("help-inline") !== "off",
+  prefs.getItem("help-inline") !== "off",
 );
 inlineButton.onclick = () => {
   const enabled = inlineButton.getAttribute("aria-pressed") !== "true";
-  localStorage.setItem("help-inline", enabled ? "on" : "off");
+  prefs.setItem("help-inline", enabled ? "on" : "off");
   inlineButton.setAttribute("aria-pressed", enabled);
   if (current) paint(current);
 };
@@ -353,7 +374,7 @@ document.addEventListener("click", (e) => {
   if (location.hash !== a.hash) {
     const step = (history.state?.step ?? 0) + 1;
     history.pushState({ step }, "", a.hash);
-    sessionStorage.setItem("help-top", step);
+    session.setItem("help-top", step);
   }
   render();
 });
@@ -364,15 +385,22 @@ function search() {
   clearTimeout(timer);
   const q = query.value.trim();
   serial++;
+  worker.postMessage({ id: serial });
+  if (q.length > 480) {
+    results.hidden = true;
+    note.textContent =
+      "Search accepts up to 480 characters. Shorten your question.";
+    return;
+  }
   if (!q) {
     closeResults();
     return;
   }
+  submitted = serial;
   if (!ready) {
     note.textContent = "Preparing search…";
     return;
   }
-  filter = "";
   worker.postMessage({ q, id: serial, ask });
 }
 function mode(on) {
@@ -382,16 +410,18 @@ function mode(on) {
   query.placeholder = ask
     ? "Ask the helpfiles a question…"
     : "Search helpfiles…";
+  closeResults();
   query.focus();
-  search();
-  if (ask && !query.value)
+  if (!ask) search();
+  if (ask)
     note.textContent =
-      "Press Enter to rank helpfiles on this device. First use downloads the model and runtime (about 45 MB).";
+      "Press Enter to rank helpfiles on this device. First use downloads the model and runtime (about 57 MB).";
 }
 $("#ask").onclick = () => mode(!ask);
 query.oninput = () => {
   clearTimeout(timer);
   serial++;
+  worker.postMessage({ id: serial });
   if (!query.value) closeResults();
   else if (!ask) timer = setTimeout(search, 100);
   else {
@@ -442,7 +472,7 @@ worker.onmessage = ({ data: m }) => {
   if (m.error) return worker.onerror();
   if (m.ready) {
     ready = true;
-    if (query.value) search();
+    if (query.value && (!ask || submitted === serial)) search();
     else note.textContent = "";
     return;
   }
@@ -469,7 +499,7 @@ worker.onmessage = ({ data: m }) => {
   } else show(m.hits, m.semantic ? "Suggested helpfiles" : "Matches", m);
 };
 async function start() {
-  const response = await fetch("help.gz?v=2");
+  const response = await fetch("help.gz?v=59f7b0d6");
   const bytes = new Uint8Array(await response.arrayBuffer());
   const stream = new Blob([bytes]).stream();
   docs = await new Response(
@@ -506,7 +536,7 @@ async function start() {
     btn.dataset.cat = c;
     btn.onclick = () => browse(c);
   }
-  if (!history.state) sessionStorage.setItem("help-top", 0);
+  if (!history.state) session.setItem("help-top", 0);
   render();
 }
 start().catch((e) => {
