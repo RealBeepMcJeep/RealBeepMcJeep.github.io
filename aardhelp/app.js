@@ -135,7 +135,7 @@ for (const id of ["wrap", "fit"]) {
     prefs.setItem("help-layout", mode);
   };
 }
-matchMedia("(width < 800px)").onchange = () => {
+matchMedia("(max-width:799px)").onchange = () => {
   if (current && root.classList.contains("wrap")) paint(current);
 };
 $("#copy").onclick = async () => {
@@ -151,9 +151,6 @@ $("#copy").onclick = async () => {
 };
 $("#back").onclick = () => history.back();
 $("#next").onclick = () => history.forward();
-matchMedia("(max-width:799px)").onchange = () => {
-  if (current) paint(current);
-};
 function closeResults() {
   serial++;
   worker.postMessage({ id: serial });
