@@ -4,7 +4,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <meta name="theme-color" content="#0d1117" />
   <title>Aardwolf Help</title>
-  <link rel="stylesheet" href="style.css?v=6" />
+  <link rel="stylesheet" href="style.css?v=7" />
   <body>
     <button id="veil" aria-label="Close navigation" hidden></button>
     <aside>
@@ -78,11 +78,8 @@
               title="Toggle inline help links"
               data-icon="underline"
             ></button
-            ><button
-              id="wrap"
-              title="Toggle line wrapping"
-              data-icon="wrap"
-            ></button
+            ><button id="fit" title="Fit 80 columns to the screen">Fit</button
+            ><button id="wrap" title="Wrap lines at reading size">Wrap</button
             ><button
               id="copy"
               title="Copy helpfile link"
@@ -90,6 +87,8 @@
             ></button>
           </div>
           <div id="terminal">
+            <div id="columns" aria-hidden="true"></div>
+            <div class="rule" aria-hidden="true"></div>
             <div class="meta">
               <div>Help Keywords</div>
               <div id="names"></div>
@@ -100,14 +99,17 @@
               <div>Last Updated</div>
               <div id="date"></div>
             </div>
+            <div class="rule" aria-hidden="true"></div>
             <pre id="body"></pre>
+            <div class="rule" aria-hidden="true"></div>
           </div>
         </article>
         <div id="byline">
-          Unofficial Site - Help Text (c) <a href="https://www.aardwolf.com/">Aardwolf MUD</a>
+          Unofficial Site - Help Text (c)
+          <a href="https://www.aardwolf.com/">Aardwolf MUD</a>
         </div>
       </section>
     </main>
-    <script type="module" src="app.js?v=6"></script>
+    <script type="module" src="app.js?v=7"></script>
   </body>
 </html>

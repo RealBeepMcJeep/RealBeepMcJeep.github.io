@@ -37,7 +37,6 @@ const icons = {
   sun: "M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2",
   link: "M10 13a5 5 0 0 0 7 0l4-4a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7 0l-4 4a5 5 0 0 0 7 7l2-2",
   underline: "M6 4v6a6 6 0 0 0 12 0V4M4 21h16",
-  wrap: "M3 5h18M3 11h14a4 4 0 1 1 0 8h-5l3-3m-3 3 3 3M3 17h4",
   book: "M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14",
   folder: "M2 5h8l2 3h10v12H2z",
 };
@@ -95,15 +94,49 @@ $("#theme").onclick = () =>
     "help-theme",
     (root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark"),
   );
-function wrap(on) {
-  root.classList.toggle("wrap", on);
-  $("#wrap").setAttribute("aria-pressed", on);
-  if (current) paint(current);
+const terminal = $("#terminal");
+const columns = $("#columns");
+columns.textContent = "0".repeat(80);
+for (const rule of terminal.querySelectorAll(".rule"))
+  rule.textContent = "-".repeat(76);
+
+// Measure the actual monospace font. Size from a fixed reference so shrinking
+// the terminal can't feed back into its next measurement.
+function fitColumns() {
+  if (!root.classList.contains("fit")) return;
+  const available = $("#body").getBoundingClientRect().width;
+  const reference = columns.getBoundingClientRect().width;
+  if (available && reference)
+    terminal.style.setProperty(
+      "--fit-size",
+      (15 * (available - 2)) / reference + "px",
+    );
 }
-wrap(prefs.getItem("help-wrap") !== "false");
-$("#wrap").onclick = () => {
-  wrap(!root.classList.contains("wrap"));
-  prefs.setItem("help-wrap", root.classList.contains("wrap"));
+const sizeObserver = new ResizeObserver(fitColumns);
+sizeObserver.observe(terminal);
+sizeObserver.observe(columns);
+
+function setLayout(mode) {
+  for (const id of ["wrap", "fit"]) {
+    root.classList.toggle(id, mode === id);
+    $("#" + id).setAttribute("aria-pressed", mode === id);
+  }
+  if (current) paint(current);
+  fitColumns();
+}
+setLayout(
+  prefs.getItem("help-layout") ||
+    (prefs.getItem("help-wrap") === "false" ? "scroll" : "wrap"),
+);
+for (const id of ["wrap", "fit"]) {
+  $("#" + id).onclick = () => {
+    const mode = root.classList.contains(id) ? "scroll" : id;
+    setLayout(mode);
+    prefs.setItem("help-layout", mode);
+  };
+}
+matchMedia("(width < 800px)").onchange = () => {
+  if (current && root.classList.contains("wrap")) paint(current);
 };
 $("#copy").onclick = async () => {
   try {
@@ -294,7 +327,7 @@ function renderBody(pre, body, h) {
     offset = 0,
     color = "";
   // Advance both the RGB and the link ranges against the same plain-text offsets.
-  function emit(end, linked = false) {
+  function emit(end, parent = pre) {
     while (offset < end) {
       if (tag && tag.index - removed === offset) {
         color = tag[0] === "<r>" ? "" : "rgb(" + tag[0].slice(1, -1) + ")";
@@ -305,12 +338,11 @@ function renderBody(pre, body, h) {
       const until = tag ? Math.min(end, tag.index - removed) : end;
       const piece = text.slice(offset, until);
       offset = until;
-      if (linked) continue;
       if (color) {
         const span = el("span", piece);
         span.style.color = color;
-        pre.append(span);
-      } else pre.append(piece);
+        parent.append(span);
+      } else parent.append(piece);
     }
   }
   if (inlineButton.getAttribute("aria-pressed") === "true") {
@@ -328,11 +360,11 @@ function renderBody(pre, body, h) {
       )
         continue;
       emit(m.index);
-      const link = el("a", m[1]);
+      const link = document.createElement("a");
       link.href = hash(target);
       link.title = "Help: " + target.a[0];
       pre.append(link);
-      emit(m.index + m[1].length, true);
+      emit(m.index + m[1].length, link);
     }
   }
   emit(text.length);

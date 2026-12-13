@@ -339,47 +339,79 @@ article,
   content: "> ";
   color: var(--success);
 }
+#fit,
+#wrap {
+  width: auto;
+  padding-inline: 7px;
+  font-size: 13px;
+}
 #terminal {
-  background: #000;
-  padding: 24px;
+  position: relative;
+  --reading-size: 15px;
+  background: #0b0b0b;
+  padding: 12px 16px;
   color: #c0c0c0;
-  font: 15px/1.48 var(--font-mono);
+  font: var(--reading-size)/1.16 var(--font-mono);
+  font-variant-ligatures: none;
+  -webkit-text-size-adjust: none;
+  text-size-adjust: none;
+}
+.fit #terminal {
+  font-size: min(var(--reading-size), var(--fit-size, 15px));
+}
+#columns {
+  position: absolute;
+  visibility: hidden;
+  width: max-content;
+  font-size: 15px;
+  white-space: pre;
+}
+.rule {
+  white-space: pre;
+  overflow: hidden;
+  color: #71d7db;
+  user-select: none;
 }
 .meta {
   display: grid;
-  grid-template-columns: max-content 1fr;
-  gap: 3px 10px;
-  padding: 12px 0;
-  border-block: 1px dashed #777;
+  grid-template-columns: 15ch minmax(0, 1fr);
+  column-gap: 1ch;
   overflow-wrap: anywhere;
 }
 .meta > div:nth-child(odd) {
-  color: #0ff;
+  color: #00baba;
+  display: flex;
+  justify-content: space-between;
 }
-.meta > div:nth-child(odd):after {
-  content: " :";
+.meta > div:nth-child(odd)::after {
+  content: ":";
+  color: #c0c0c0;
 }
-#names {
-  color: white;
-  font-weight: bold;
+.meta > div:nth-child(even)::after {
+  content: ".";
+}
+#category {
+  display: inline;
+  line-height: inherit;
+  text-align: left;
 }
 .meta a,
-#category {
-  color: #ff0;
+#category,
+#body a {
+  color: inherit;
   text-decoration: underline;
-  text-decoration-color: #77773b;
-  text-underline-offset: 3px;
-  display: inline;
+  text-decoration-color: #868686;
+  text-underline-offset: 0.12em;
+  text-decoration-thickness: max(0.06em, 1px);
 }
 .meta a:hover,
-#category:hover {
-  color: #fff;
-}
-#links span {
-  color: #aaa;
+#category:hover,
+.meta a:focus-visible,
+#category:focus-visible {
+  background: #263954;
 }
 pre {
-  margin: 22px 0 0;
+  margin: 0;
   font: inherit;
   white-space: pre;
   overflow: auto;
@@ -454,8 +486,8 @@ pre {
     padding: 16px;
   }
   #terminal {
-    padding: 18px;
-    font-size: 14px;
+    padding: 10px;
+    --reading-size: 14px;
   }
 }
 @media (max-width: 600px) {
@@ -469,12 +501,8 @@ pre {
     font-size: 16px;
   }
   #terminal {
-    padding: 13px;
-    font-size: 13px;
-  }
-  .meta {
-    gap: 4px 6px;
-    font-size: 12px;
+    padding: 6px;
+    --reading-size: 13px;
   }
   .bar {
     padding: 0 5px;
@@ -504,12 +532,6 @@ pre {
 }
 form:has(#ask[aria-pressed="true"]) kbd {
   display: none;
-}
-#body a {
-  color: inherit;
-  text-decoration: underline;
-  text-underline-offset: 0.17em;
-  text-decoration-thickness: 1px;
 }
 #body a:hover,
 #body a:focus-visible {
