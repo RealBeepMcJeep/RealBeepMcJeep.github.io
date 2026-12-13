@@ -1,8 +1,0 @@
-{
-  "private": true,
-  "engines": {"node": ">=24"},
-  "dependencies": {
-    "@huggingface/transformers": "3.8.1",
-    "onnxruntime-web": "1.22.0-dev.20250409-89f8206ba4"
-  }
-}
