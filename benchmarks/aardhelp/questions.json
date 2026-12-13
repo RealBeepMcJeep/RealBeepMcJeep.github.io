@@ -6,7 +6,7 @@
     "sha256": "59f7b0d67d995f217725b3977278b380df996d940301ed2205786bd7b6dffdfe",
     "helpfiles": 1338
   },
-  "question_count": 104,
+  "question_count": 105,
   "ranking": {
     "direct": "Answers the question directly or gives a concrete solution.",
     "supporting": "Helps with a step, cause, exception or alternative.",
@@ -7240,8 +7240,77 @@
           "url": "https://realbeepmcjeep.github.io/aardhelp/#/outcast"
         }
       ]
+    },
+    {
+      "id": 105,
+      "question": "Where do I find maps of areas? I'm lost.",
+      "canonical_answer": "Type `where` to identify your current area. For full area maps, the helpfiles point to the AardWiki area index and player-made maps on clan websites. Try `help <area name>` for a direct map link where available. In game, `map` shows your immediate surroundings, with `#` marking you. Use `automap on` to keep seeing the map as you move. `bigmap` shows the continent and marks your current area with a magenta `*`. In Aylor and the Aylorian Academy, `find all` lists destinations and `find <keyword>` gives directions from your room.",
+      "review_status": "approved",
+      "batch": "area_maps",
+      "ranked_pages": [
+        {
+          "rank": 1,
+          "title": "Area",
+          "relevance": "direct",
+          "url": "https://realbeepmcjeep.github.io/aardhelp/#/area"
+        },
+        {
+          "rank": 2,
+          "title": "Newbie-Quest",
+          "relevance": "direct",
+          "url": "https://realbeepmcjeep.github.io/aardhelp/#/newbie-quest"
+        },
+        {
+          "rank": 3,
+          "title": "Newbie-Exits",
+          "relevance": "direct",
+          "url": "https://realbeepmcjeep.github.io/aardhelp/#/newbie-exits"
+        },
+        {
+          "rank": 4,
+          "title": "Map",
+          "relevance": "direct",
+          "url": "https://realbeepmcjeep.github.io/aardhelp/#/map"
+        },
+        {
+          "rank": 5,
+          "title": "SPEEDWALKS",
+          "relevance": "direct",
+          "url": "https://realbeepmcjeep.github.io/aardhelp/#/speedwalks"
+        },
+        {
+          "rank": 6,
+          "title": "WHERE",
+          "relevance": "supporting",
+          "url": "https://realbeepmcjeep.github.io/aardhelp/#/where"
+        },
+        {
+          "rank": 7,
+          "title": "Automap",
+          "relevance": "supporting",
+          "url": "https://realbeepmcjeep.github.io/aardhelp/#/automap"
+        },
+        {
+          "rank": 8,
+          "title": "Bigmap",
+          "relevance": "supporting",
+          "url": "https://realbeepmcjeep.github.io/aardhelp/#/bigmap"
+        },
+        {
+          "rank": 9,
+          "title": "Find",
+          "relevance": "supporting",
+          "url": "https://realbeepmcjeep.github.io/aardhelp/#/find"
+        },
+        {
+          "rank": 10,
+          "title": "Academy",
+          "relevance": "context",
+          "url": "https://realbeepmcjeep.github.io/aardhelp/#/academy"
+        }
+      ]
     }
   ],
-  "revision": 2,
-  "revision_note": "Approved 104 questions. Added the preventive clan morgue benefit to four corpse-recovery cases. Immediate rescue remains the priority."
+  "revision": 3,
+  "revision_note": "Added the approved area maps question #105. Questions 1–104 and their judgments are unchanged."
 }
